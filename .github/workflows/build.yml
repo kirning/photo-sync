@@ -74,6 +74,30 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # 固定签名：没有固定 keystore 时每个 runner 都会生成随机 debug key，
+      # 导致用户无法覆盖安装新版本（INSTALL_FAILED_UPDATE_INCOMPATIBLE）。
+      # 需要在仓库 Secrets 里配置 KEYSTORE_BASE64 / KEYSTORE_PASSWORD /
+      # KEY_ALIAS / KEY_PASSWORD；没配置时自动退回 debug 签名。
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::未配置签名密钥，将使用 debug 签名（该 APK 无法覆盖安装到已发布版本上）"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/photo-sync-release.jks
+          {
+            echo "storeFile=photo-sync-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+          echo "已配置固定签名"
+
       - name: Build release APKs
         run: flutter build apk --release --split-per-abi
 
