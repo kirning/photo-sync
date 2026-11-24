@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/empty_state.dart';
 import 'job_detail_screen.dart';
+import 'resume_action.dart';
 
 class JobsScreen extends StatelessWidget {
   const JobsScreen({super.key, this.onOpenAlbums});
@@ -89,7 +90,7 @@ class _JobCard extends StatelessWidget {
       case 'pause':
         await state.pauseJob(job);
       case 'resume':
-        await state.resumeJob(job);
+        await resumeUploadJob(context, state, job);
       case 'cancel':
         final ok = await confirmAction(
           context,
@@ -245,3 +246,4 @@ class _JobCard extends StatelessWidget {
     );
   }
 }
+

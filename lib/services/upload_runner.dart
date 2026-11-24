@@ -85,6 +85,12 @@ class JobControl {
   bool cancelled = false;
   bool paused = false;
 
+  /// 当前这次运行是否允许使用移动数据。
+  ///
+  /// 任务按「仅 Wi-Fi」策略暂停后，用户可以主动选择「改用移动数据继续」，
+  /// 这时把开关置为 true，网络闸门就不再拦截本次运行（直到任务结束）。
+  bool allowMetered = false;
+
   /// 暂停状态变化回调（由 [UploadRunner] 注册，用于立即写状态文件）。
   void Function(bool paused)? onPausedChanged;
 
@@ -104,6 +110,13 @@ class JobControl {
     if (cancelled || paused) return;
     paused = true;
     onPausedChanged?.call(true);
+  }
+
+  /// 允许本次运行使用移动数据，并解除暂停。
+  void resumeWithMetered() {
+    allowMetered = true;
+    paused = false;
+    onPausedChanged?.call(false);
   }
 
   void resume() {
@@ -516,7 +529,8 @@ class UploadRunner {
 
   Future<void> _awaitNetwork() async {
     var first = true;
-    while (!await canUseNetwork()) {
+    // 用户主动选择「改用移动数据继续」时，跳过策略检查。
+    while (!control.allowMetered && !await canUseNetwork()) {
       if (control.cancelled) throw const UploadCancelledException();
       if (first) {
         _networkBlocked = true;

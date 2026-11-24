@@ -8,6 +8,7 @@ import '../../models/upload_job.dart';
 import '../../state/app_state.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/empty_state.dart';
+import 'resume_action.dart';
 
 enum _ResultFilter { all, uploaded, skipped, failed }
 
@@ -47,7 +48,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       case 'pause':
         await state.pauseJob(job);
       case 'resume':
-        await state.resumeJob(job);
+        await resumeUploadJob(context, state, job);
       case 'cancel':
         final ok = await confirmAction(
           context,
@@ -224,7 +225,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                                 ),
                               if (job.state == JobState.paused)
                                 FilledButton.icon(
-                                  onPressed: () => state.resumeJob(job),
+                                  onPressed: () => resumeUploadJob(context, state, job),
                                   icon: const Icon(Icons.play_arrow),
                                   label: const Text('继续'),
                                 ),
@@ -361,3 +362,4 @@ class _KeyValue extends StatelessWidget {
     );
   }
 }
+

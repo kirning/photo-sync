@@ -279,6 +279,23 @@ void main() {
     expect(holder, hasLength(1));
   });
 
+  test('改用移动数据后，原本因网络策略暂停的任务可以继续', () async {
+    // 模拟「手机在移动数据 + 任务设为仅 Wi-Fi」：闸门永远不放行。
+    final runner = buildRunner(
+      canUseNetwork: () async => false,
+      poll: const Duration(milliseconds: 20),
+    );
+    final done = runner.run();
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    // 用户点「改用移动数据」。
+    runner.control.resumeWithMetered();
+
+    final status = await done;
+    expect(status.state, JobState.completed);
+    expect(status.done, 3);
+  });
+
   test('取消任务后状态为 cancelled', () async {
     final runner = buildRunner(
       canUseNetwork: () async {

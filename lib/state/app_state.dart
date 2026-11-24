@@ -389,9 +389,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> resumeJob(UploadJob job) async {
-    await service.resume(job.id);
+  Future<void> resumeJob(UploadJob job, {bool allowMetered = false}) async {
+    await service.resume(job.id, paths, allowMetered: allowMetered);
     job.state = JobState.running;
+    job.message = allowMetered ? '已改用移动数据继续' : null;
     await repo.saveJobs();
     notifyListeners();
   }

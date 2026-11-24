@@ -76,7 +76,13 @@ class _BackgroundController {
     });
     service.on('resumeJob').listen((event) {
       final jobId = '${event?['jobId']}';
-      if (jobId == _activeJobId) _control?.resume();
+      final allowMetered = event?['allowMetered'] == true;
+      if (jobId != _activeJobId) return;
+      if (allowMetered) {
+        _control?.resumeWithMetered();
+      } else {
+        _control?.resume();
+      }
     });
     service.on('cancelJob').listen((event) {
       final jobId = '${event?['jobId']}';
@@ -156,7 +162,12 @@ class _BackgroundController {
               (e) => e.name == status['state'],
               orElse: () => JobState.queued,
             );
-        if (state == JobState.queued || state == JobState.running) {
+        // 因网络策略（等待 Wi-Fi）而暂停的任务也要捡回来：它并不是用户主动
+        // 暂停的，服务一旦重启就会停在“已暂停”没人管。用户主动暂停的任务
+        // 不会被这里恢复。
+        final waitingForNetwork = state == JobState.paused &&
+            '${status?['message'] ?? ''}'.startsWith('等待');
+        if (state == JobState.queued || state == JobState.running || waitingForNetwork) {
           _seen.add(jobId);
           _queue.add(jobId);
         }
@@ -378,8 +389,28 @@ class UploadBackgroundService {
     if (await _service.isRunning()) _service.invoke('pauseJob', {'jobId': jobId});
   }
 
-  Future<void> resume(String jobId) async {
-    if (await _service.isRunning()) _service.invoke('resumeJob', {'jobId': jobId});
+  Future<void> resume(String jobId, AppPaths paths, {bool allowMetered = false}) async {
+    // 允许移动数据时，直接把「仅 Wi-Fi」写进任务描述文件：这样即使这次指令
+    // 丢了、服务被系统重启后重新扫盘，任务也不会再因为网络策略停住。
+    if (allowMetered) {
+      final specFile = paths.jobSpecFile(jobId);
+      final specJson = await JsonFile(specFile).readObject();
+      if (specJson != null && specJson['wifiOnly'] == true) {
+        specJson['wifiOnly'] = false;
+        await JsonFile(specFile).writeAtomic(specJson);
+      }
+    }
+    final payload = {'jobId': jobId, 'allowMetered': allowMetered};
+    // 服务可能已经因为空闲退出，直接 invoke 会丢消息（见 Pipe.invoke 的实现），
+    // 所以先确保服务活着，再重发几次指令。
+    if (!await _service.isRunning()) {
+      await _service.startService();
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+    }
+    for (var i = 0; i < 4; i++) {
+      _service.invoke('resumeJob', payload);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
   }
 
   Future<void> cancel(String jobId) async {
