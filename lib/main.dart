@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +24,8 @@ Future<void> main() async {
   final paths = AppPaths(root);
   await paths.ensureDirectories();
   await AppLog.instance.init(paths.logsDir);
+  // 再写一份到 /sdcard/Android/data/<包名>/files/logs/，没有 adb 权限也能 adb pull。
+  unawaited(_initLogMirror());
 
   try {
     await initBackgroundService();
@@ -40,6 +44,17 @@ Future<void> main() async {
   );
 }
 
+/// 应用外部私有目录里的镜像日志。
+Future<void> _initLogMirror() async {
+  try {
+    final external = await getExternalStorageDirectory();
+    if (external == null) return;
+    await AppLog.instance.initMirror(Directory('${external.path}/logs'));
+  } catch (error) {
+    AppLog.instance.debug('app', '镜像日志不可用：$error');
+  }
+}
+
 class PhotoSyncApp extends StatelessWidget {
   const PhotoSyncApp({super.key});
 
@@ -55,3 +70,4 @@ class PhotoSyncApp extends StatelessWidget {
     );
   }
 }
+

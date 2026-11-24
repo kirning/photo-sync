@@ -117,6 +117,14 @@ class _BackgroundController {
     final paths = AppPaths(Directory(root));
     await paths.ensureDirectories();
     await AppLog.instance.init(paths.logsDir);
+    try {
+      final external = await getExternalStorageDirectory();
+      if (external != null) {
+        await AppLog.instance.initMirror(Directory('${external.path}/logs'));
+      }
+    } catch (_) {
+      // 镜像日志不可用不影响上传
+    }
     // 让后台 isolate 的异常也能落到 crash.log（每个 isolate 各装一次）。
     await CrashLog.init(paths.root);
     _paths = paths;

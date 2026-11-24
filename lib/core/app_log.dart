@@ -66,6 +66,14 @@ class AppLog extends ChangeNotifier {
   bool _persisting = false;
   int _writtenBytes = 0;
 
+  /// 镜像日志（应用外部私有目录，`adb pull` 能直接取到）。
+  ///
+  /// Android 11+ 里应用内部目录（/data/data/...）没有 root 取不出来，所以在
+  /// `/sdcard/Android/data/<包名>/files/logs/app.log` 再写一份，方便用 adb 排查。
+  File? _mirrorFile;
+  IOSink? _mirrorSink;
+  int _mirrorBytes = 0;
+
   List<LogEntry> get entries => List<LogEntry>.unmodifiable(_entries.reversed);
 
   /// 打开落盘日志。放在 `AppPaths.logsDir/app.log`，`导出` 时可以整体取出。
@@ -96,6 +104,28 @@ class AppLog extends ChangeNotifier {
     }
   }
 
+  /// 额外的镜像目录：`adb pull /sdcard/Android/data/<包名>/files/logs/app.log` 可取到。
+  Future<void> initMirror(Directory mirrorDir) async {
+    try {
+      if (!await mirrorDir.exists()) {
+        await mirrorDir.create(recursive: true);
+      }
+      final file = File('${mirrorDir.path}${Platform.pathSeparator}app.log');
+      _mirrorBytes = await file.exists() ? await file.length() : 0;
+      if (_mirrorBytes > _maxFileBytes) {
+        final rotated = File('${file.path}.1');
+        if (await rotated.exists()) await rotated.delete();
+        await file.rename(rotated.path);
+        _mirrorBytes = 0;
+      }
+      _mirrorFile = file;
+      _mirrorSink = file.openWrite(mode: FileMode.append);
+    } catch (error) {
+      _mirrorSink = null;
+      debug('app', '镜像日志开启失败：$error');
+    }
+  }
+
   /// 把内存里的日志与落盘的日志一起取出，用于「导出日志」。
   Future<String> readPersisted() async {
     final file = _logFile;
@@ -117,7 +147,14 @@ class AppLog extends ChangeNotifier {
     } catch (_) {
       // 关闭失败无所谓
     }
+    try {
+      await _mirrorSink?.flush();
+      await _mirrorSink?.close();
+    } catch (_) {
+      // 关闭失败无所谓
+    }
     _sink = null;
+    _mirrorSink = null;
     _persisting = false;
   }
 
@@ -174,6 +211,36 @@ class AppLog extends ChangeNotifier {
       }
     } catch (_) {
       // 写日志失败不影响业务
+    }
+    final mirror = _mirrorSink;
+    if (mirror == null) return;
+    try {
+      final line = '${entry.time.toIso8601String()} ${entry.formatted}\n';
+      mirror.write(line);
+      _mirrorBytes += line.length;
+      if (_mirrorBytes > _maxFileBytes) {
+        unawaited(_rotateMirror());
+      }
+    } catch (_) {
+      // 写镜像失败不影响业务
+    }
+  }
+
+  Future<void> _rotateMirror() async {
+    final file = _mirrorFile;
+    final sink = _mirrorSink;
+    if (file == null || sink == null) return;
+    _mirrorSink = null;
+    try {
+      await sink.flush();
+      await sink.close();
+      final rotated = File('${file.path}.1');
+      if (await rotated.exists()) await rotated.delete();
+      await file.rename(rotated.path);
+      _mirrorSink = file.openWrite(mode: FileMode.append);
+      _mirrorBytes = 0;
+    } catch (_) {
+      _mirrorSink = null;
     }
   }
 
