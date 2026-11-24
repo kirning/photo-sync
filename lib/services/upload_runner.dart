@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import '../core/app_log.dart';
 import '../core/file_hash.dart';
 import '../core/json_file.dart';
 import '../core/remote_path.dart';
@@ -536,6 +537,11 @@ class UploadRunner {
         _networkBlocked = true;
         _state = JobState.paused;
         _message = spec.wifiOnly ? '等待 Wi-Fi 网络…' : '等待网络…';
+        // 把当时的网卡情况写进日志，方便事后判断是策略拦的还是没有网络。
+        AppLog.instance.info(
+          'net',
+          '上传暂停：$_message（策略 wifiOnly=${spec.wifiOnly}，${await NetworkInspector.describe()}）',
+        );
         await _publish(force: true);
         first = false;
       }
