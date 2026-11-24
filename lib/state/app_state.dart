@@ -323,6 +323,7 @@ class AppState extends ChangeNotifier {
     required StorageConfig storage,
     required String albumName,
     required List<MediaFile> files,
+    bool? wifiOnlyOverride,
   }) async {
     if (!storage.enabled) {
       return const UploadStartResult(error: '该存储服务已停用');
@@ -350,7 +351,7 @@ class AppState extends ChangeNotifier {
       storageName: storage.name,
       albumNames: [albumName],
       items: items,
-      wifiOnly: settings.networkPolicy == NetworkPolicy.wifiOnly,
+      wifiOnly: wifiOnlyOverride ?? settings.networkPolicy == NetworkPolicy.wifiOnly,
     );
     final spec = UploadJobSpec(
       id: job.id,

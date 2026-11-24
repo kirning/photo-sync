@@ -91,11 +91,40 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     );
     if (storage == null || !mounted) return;
 
+    // 当前不是 Wi-Fi、任务又设了「仅 Wi-Fi」时，先问清楚：等 Wi-Fi 还是现在
+    // 就用移动数据。否则任务会立刻停在“等待 Wi-Fi 网络…”，看着像卡住。
+    bool? wifiOnlyOverride;
+    if (state.settings.networkPolicy == NetworkPolicy.wifiOnly && !state.onWifi) {
+      final useMetered = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('当前不是 Wi-Fi 网络'),
+          content: const Text(
+            '设置里的上传网络策略是「仅 Wi-Fi」。\n\n'
+            '现在就开始上传（使用移动数据），还是等连上 Wi-Fi 后自动开始？',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('等 Wi-Fi'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('用移动数据上传'),
+            ),
+          ],
+        ),
+      );
+      if (useMetered == null || !mounted) return;
+      if (useMetered) wifiOnlyOverride = false;
+    }
+
     setState(() => _starting = true);
     final result = await state.startUpload(
       storage: storage,
       albumName: album.name,
       files: targets,
+      wifiOnlyOverride: wifiOnlyOverride,
     );
     if (!mounted) return;
     setState(() => _starting = false);
