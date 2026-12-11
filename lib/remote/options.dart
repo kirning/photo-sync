@@ -110,6 +110,73 @@ class SmbOptions {
   }
 }
 
+class ImmichOptions {
+  ImmichOptions({
+    required this.apiBase,
+    required this.apiKey,
+    required this.albumPrefix,
+    required this.allowBadCert,
+  });
+
+  /// 已经带上 `/api` 的接口根地址，例如 `https://immich.example.com/api`。
+  final Uri apiBase;
+
+  /// 在 Immich「账号设置 → API 密钥」里创建的密钥。
+  final String apiKey;
+
+  /// 相册名前缀（对应其他存储的“远端目录”），可以为空。
+  final String albumPrefix;
+
+  final bool allowBadCert;
+
+  factory ImmichOptions.from(StorageConfig config) {
+    var raw = config.field('url').trim();
+    if (raw.isEmpty) {
+      throw RemoteException('请填写 Immich 服务器地址，例如 https://immich.example.com');
+    }
+    if (!raw.startsWith('http://') && !raw.startsWith('https://')) {
+      raw = 'https://$raw';
+    }
+    final parsed = Uri.tryParse(raw);
+    if (parsed == null || parsed.host.isEmpty) {
+      throw RemoteException('Immich 地址无效：${config.field('url')}');
+    }
+    if (parsed.scheme != 'http' && parsed.scheme != 'https') {
+      throw RemoteException('Immich 地址必须以 http:// 或 https:// 开头');
+    }
+    var path = parsed.path.replaceAll(RegExp(r'/+$'), '');
+    if (!path.endsWith('/api')) {
+      path = '$path/api';
+    }
+    final apiKey = config.field('apiKey').trim();
+    if (apiKey.isEmpty) {
+      throw RemoteException('请填写 Immich API Key（账号设置 → API 密钥 → 新建）');
+    }
+    return ImmichOptions(
+      apiBase: parsed.replace(path: path, query: null, fragment: null),
+      apiKey: apiKey,
+      albumPrefix: RemotePathUtil.normalizeRoot(config.field('root')),
+      allowBadCert: config.boolField('allowBadCert'),
+    );
+  }
+
+  /// 拼接接口地址：`uri('/assets')` → `https://host/api/assets`。
+  Uri uri(String path, [Map<String, String>? query]) {
+    final clean = path.startsWith('/') ? path : '/$path';
+    var url = apiBase.replace(path: '${apiBase.path}$clean');
+    if (query != null && query.isNotEmpty) {
+      url = url.replace(queryParameters: query);
+    }
+    return url;
+  }
+
+  /// 相册名：`前缀/相册/年/月`，为空时退回 `PhotoSync`。
+  String albumNameFor(String folder) {
+    final joined = RemotePathUtil.join(<String>[albumPrefix, folder]);
+    return joined.isEmpty ? 'PhotoSync' : joined;
+  }
+}
+
 class S3Options {
   S3Options({
     required this.endpoint,

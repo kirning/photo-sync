@@ -128,17 +128,19 @@ class _StorageFormScreenState extends State<StorageFormScreen> {
             if (!widget.isEditing) ...[
               Text('服务类型', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 8),
-              SegmentedButton<StorageType>(
-                segments: [
+              // 类型有 4 个，SegmentedButton 在窄屏会溢出，这里用可换行的 ChoiceChip。
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
                   for (final type in StorageType.values)
-                    ButtonSegment(
-                      value: type,
-                      icon: Icon(type.icon, size: 18),
+                    ChoiceChip(
+                      avatar: Icon(type.icon, size: 18),
                       label: Text(type.label),
+                      selected: _type == type,
+                      onSelected: (_) => _changeType(type),
                     ),
                 ],
-                selected: {_type},
-                onSelectionChanged: (value) => _changeType(value.first),
               ),
               const SizedBox(height: 8),
               Text(
@@ -236,8 +238,12 @@ class _StorageFormScreenState extends State<StorageFormScreen> {
             ),
             const SizedBox(height: 10),
             Text(
-              '远端目录：照片会按 ${RemotePathUtil.defaultFolderTemplate} 的结构存放，'
-              '其中 {album} 是相册名。留空表示直接放在根目录。',
+              _type == StorageType.immich
+                  ? '相册：照片会按 ${RemotePathUtil.defaultFolderTemplate} 的结构'
+                      '归档成 Immich 相册，其中 {album} 是相册名。'
+                      '若填了相册前缀，会拼成「前缀/相册/年/月」。'
+                  : '远端目录：照片会按 ${RemotePathUtil.defaultFolderTemplate} 的结构存放，'
+                      '其中 {album} 是相册名。留空表示直接放在根目录。',
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
@@ -363,6 +369,30 @@ List<_FieldSpec> _fieldSpecs(StorageType type) {
           helper: '留空表示放在 Bucket 根目录',
         ),
       ];
+    case StorageType.immich:
+      return const [
+        _FieldSpec(
+          key: 'url',
+          label: '服务器地址',
+          hint: 'https://immich.example.com',
+          required: true,
+          keyboard: TextInputType.url,
+          helper: '填服务器根地址即可，程序会自动补 /api',
+        ),
+        _FieldSpec(
+          key: 'apiKey',
+          label: 'API Key',
+          secret: true,
+          required: true,
+          helper: 'Immich → 账号设置 → API 密钥 → 新建',
+        ),
+        _FieldSpec(
+          key: 'root',
+          label: '相册前缀',
+          hint: 'PhotoSync',
+          helper: '留空表示直接用「相册/年/月」做相册名',
+        ),
+      ];
   }
 }
 
@@ -396,6 +426,14 @@ List<_SwitchSpec> _switchSpecs(StorageType type) {
           key: 'allowBadCert',
           label: '允许自签名证书',
           helper: '自建服务使用自签名 HTTPS 时打开',
+        ),
+      ];
+    case StorageType.immich:
+      return const [
+        _SwitchSpec(
+          key: 'allowBadCert',
+          label: '允许自签名证书',
+          helper: '自建 Immich 使用自签名 HTTPS 证书时打开',
         ),
       ];
   }

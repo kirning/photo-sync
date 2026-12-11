@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import '../models/storage_config.dart';
+import 'immich_storage.dart';
 import 'remote_storage.dart';
 import 's3_storage.dart';
 import 'smb_storage.dart';
@@ -19,6 +20,8 @@ class RemoteStorages {
         return SmbStorage(config);
       case StorageType.s3:
         return S3Storage(config);
+      case StorageType.immich:
+        return ImmichStorage(config);
     }
   }
 

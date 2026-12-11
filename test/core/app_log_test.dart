@@ -35,6 +35,8 @@ void main() {
     await AppLog.instance.init(dir);
     expect(await File('${file.path}.1').exists(), isTrue);
     AppLog.instance.info('test', '轮转之后的日志');
+    // IOSink 是异步打开的，flush 一次再断言，避免和文件创建抢时序。
+    await AppLog.instance.readPersisted();
     expect(await file.exists(), isTrue);
     expect(await file.length(), lessThan(1000));
   });

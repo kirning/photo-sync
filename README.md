@@ -2,17 +2,18 @@
 
 [![Build APK](https://github.com/kirning/photo-sync/actions/workflows/build.yml/badge.svg)](https://github.com/kirning/photo-sync/actions/workflows/build.yml)
 
-一款 Flutter 编写的 Android 相册云同步工具：自动发现手机里的照片目录，把整本相册或有选择的照片上传到 **WebDAV / SMB / S3** 存储，上传过程在后台前台服务里跑，已上传的照片有明确标记，也能直接删除云端的副本。
+一款 Flutter 编写的 Android 相册云同步工具：自动发现手机里的照片目录，把整本相册或有选择的照片上传到 **WebDAV / SMB / S3 / Immich** 存储，上传过程在后台前台服务里跑，已上传的照片有明确标记，也能直接删除云端的副本。
 
-当前版本：**0.2.0**
+当前版本：**0.3.0**
 
 ## 功能
 
 - **相册发现**：启动时自动识别 `DCIM`、`DCIM/Camera`、`Pictures`、`Pictures/Screenshots`、`Download`、微信/WhatsApp/Telegram 等常见目录；也可手动添加任意目录作为相册。
-- **三种存储服务**
+- **四种存储服务**
   - WebDAV：Nextcloud、坚果云、群晖 WebDAV、Alist 等（Basic 认证，可上传到子目录）
   - SMB：Windows 共享、NAS（SMB 2/3，可填域名、共享名、子目录）
   - S3 兼容：AWS S3、MinIO、Cloudflare R2、阿里云 OSS 的 S3 接口等（自实现 SigV4 签名，支持自定义 Endpoint、Path-Style、会话令牌）
+  - Immich：自建 Immich 相册服务器，走官方 REST API，按「相册/年/月」自动建相册并归档，服务端按校验和去重
 - **整本相册 / 多选上传**：相册页可一键上传全部，也可进入网格多选后上传；上传前选择目标存储。
 - **已上传标记**：照片右上角云朵角标、相册页的「已上传 N 张」统计，都来自本地上传索引，换个网络、重启应用也不会丢。
 - **云端删除**：在存储详情里按需删除远端文件，删除成功同步移除本地标记。
@@ -29,7 +30,7 @@
 
 | 相册 | 照片网格 | 存储服务 | 上传任务 | 设置 |
 | --- | --- | --- | --- | --- |
-| 自动发现 + 手动添加 | 多选上传、已上传角标 | WebDAV / SMB / S3 | 进度、暂停、取消 | 网络策略、模板、扫描规则 |
+| 自动发现 + 手动添加 | 多选上传、已上传角标 | WebDAV / SMB / S3 / Immich | 进度、暂停、取消 | 网络策略、模板、扫描规则 |
 
 ## 构建
 
@@ -90,6 +91,15 @@ git push origin v0.1.0
 - Access Key / Secret Key：MinIO 控制台里的密钥
 - Path-Style：开启（MinIO 必需）
 
+### Immich
+
+- 服务器地址：`https://immich.example.com`（填根地址即可，程序会自动补 `/api`）
+- API Key：Immich 网页端「账号设置 → API 密钥 → 新建」，需要资源上传与相册权限
+- 相册前缀：可留空，或 `PhotoSync`
+- 归档规则：目录模板 `{album}/{yyyy}/{MM}` → 相册名 `前缀/相机/2026/12`；同名相册已存在时直接复用
+- 说明：Immich 没有目录树，云端删除按「相册 + 原始文件名」定位资产；重复照片由 Immich 校验和服务端去重，重复上传不会产生第二份
+- 版本要求：建议 Immich **v1.120 及以上**（更早的服务端要求 `deviceAssetId`/`deviceId` 字段，未做兼容）
+
 ## 数据与隐私
 
 - 所有配置与索引都保存在应用私有目录（`getApplicationSupportDirectory`）：`albums.json`、`storages.json`、`settings.json`、`jobs/`、`uploads/`。
@@ -103,7 +113,7 @@ lib/
   core/        日志、格式化、原子 JSON 读写、远端路径规则、权限、版本信息
   data/        应用目录布局与仓库（相册/存储/任务/上传索引）
   models/      相册、存储配置、上传任务、设置
-  remote/      RemoteStorage 抽象 + WebDAV / SMB / S3 实现、SigV4 签名
+  remote/      RemoteStorage 抽象 + WebDAV / SMB / S3 / Immich 实现、SigV4 签名
   services/    媒体扫描、上传执行器（可跑在 isolate）、前台服务
   state/       AppState（provider）
   ui/          相册、存储、任务、设置、日志、关于

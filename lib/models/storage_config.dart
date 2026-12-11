@@ -1,24 +1,27 @@
 import 'package:flutter/material.dart';
 
-enum StorageType { webdav, smb, s3 }
+enum StorageType { webdav, smb, s3, immich }
 
 extension StorageTypeX on StorageType {
   String get label => switch (this) {
         StorageType.webdav => 'WebDAV',
         StorageType.smb => 'SMB',
         StorageType.s3 => 'S3',
+        StorageType.immich => 'Immich',
       };
 
   String get description => switch (this) {
         StorageType.webdav => '群晖、坚果云、Nextcloud 等 WebDAV 服务',
         StorageType.smb => '局域网 NAS / Windows 共享文件夹（SMB2/3）',
         StorageType.s3 => 'AWS S3、MinIO、阿里云 OSS(S3 兼容) 等对象存储',
+        StorageType.immich => '自建 Immich 相册服务器（按相册归档，自带去重与人脸识别）',
       };
 
   IconData get icon => switch (this) {
         StorageType.webdav => Icons.cloud_outlined,
         StorageType.smb => Icons.dns_outlined,
         StorageType.s3 => Icons.inventory_2_outlined,
+        StorageType.immich => Icons.photo_library_outlined,
       };
 }
 
